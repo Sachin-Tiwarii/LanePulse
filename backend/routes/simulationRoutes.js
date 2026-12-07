@@ -3,6 +3,7 @@ import express from "express";
 import {
   startSimulation,
   getSimulationStatus,
+  rerouteSimulation,
   simulationSignalPlan,
   intersectionCleared,
 } from "../controllers/simulationController.js";
@@ -17,7 +18,6 @@ import authMiddleware from "../middleware/authMiddleware.js";
 
 const router = express.Router();
 
-// All simulation endpoints require login
 router.use(authMiddleware);
 
 router.post(
@@ -30,6 +30,12 @@ router.get(
   "/:sessionId",
   validateSessionId,
   getSimulationStatus
+);
+
+router.post(
+  "/:sessionId/reroute",
+  validateSessionId,
+  rerouteSimulation
 );
 
 router.post(
