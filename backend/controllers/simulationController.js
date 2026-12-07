@@ -2,11 +2,11 @@
 import {
     startSimulation as startAI,
     getSimulationStatus as getAIStatus,
+    rerouteSimulation as rerouteAI,
     generateSignalPlan as getAISignalPlan,
     clearIntersection as clearAIIntersection,
 } from "../services/aiService.js";
 
-// Start a simulation through the Python service.
 export const startSimulation = async (req, res) => {
     try {
         const result = await startAI(req.body);
@@ -42,7 +42,6 @@ export const startSimulation = async (req, res) => {
     }
 };
 
-// Get simulation status from Python.
 export const getSimulationStatus = async (req, res) => {
     try {
         const result = await getAIStatus(req.params.sessionId);
@@ -64,7 +63,31 @@ export const getSimulationStatus = async (req, res) => {
     }
 };
 
-// Generate a signal plan for the current intersection.
+export const rerouteSimulation = async (req, res) => {
+    try {
+        const result = await rerouteAI(
+            req.params.sessionId,
+            req.body || {}
+        );
+
+        return res.json({
+            success: true,
+            message: result.message || "Dynamic reroute check completed.",
+            ...result,
+        });
+    } catch (error) {
+        console.error("Simulation reroute error:", error.message);
+
+        return res.status(error.response?.status || 500).json({
+            success: false,
+            message:
+                error.response?.data?.detail ||
+                error.message ||
+                "Unable to reroute simulation.",
+        });
+    }
+};
+
 export const simulationSignalPlan = async (req, res) => {
     try {
         const result = await getAISignalPlan(
@@ -90,7 +113,6 @@ export const simulationSignalPlan = async (req, res) => {
     }
 };
 
-// Mark the current intersection as cleared.
 export const intersectionCleared = async (req, res) => {
     try {
         const result = await clearAIIntersection(
