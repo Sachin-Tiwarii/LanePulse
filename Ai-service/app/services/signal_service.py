@@ -13,13 +13,11 @@ def create_signal_plan(
 ):
     traffic = analyze_traffic(vehicle_count)
 
-    density = traffic["density"]
-
     density_buffer = {
         "low": 0,
         "medium": 5,
         "high": 10
-    }[density]
+    }[traffic["density"]]
 
     speed_meters_per_second = (
         ambulance_speed_kmh / 3.6
@@ -30,8 +28,6 @@ def create_signal_plan(
         / speed_meters_per_second
     )
 
-    # Illustrative simulator heuristic, not a certified
-    # real-world traffic signal timing algorithm.
     green_seconds = (
         crossing_time
         + 8
