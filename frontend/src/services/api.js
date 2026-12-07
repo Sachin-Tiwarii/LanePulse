@@ -29,7 +29,6 @@ async function request(endpoint, options = {}) {
 }
 
 export const api = {
-  // Authentication
   login: (payload) =>
     request("/auth/login", {
       method: "POST",
@@ -51,35 +50,30 @@ export const api = {
       body: JSON.stringify({}),
     }),
 
-  // Health checks
   backendHealth: () =>
     request("/health"),
 
   aiHealth: () =>
     request("/ai/health"),
 
-  // Route
   getRoute: (payload) =>
     request("/ai/route", {
       method: "POST",
       body: JSON.stringify(payload),
     }),
 
-  // Traffic
   analyzeTraffic: (payload) =>
     request("/ai/traffic/analyze", {
       method: "POST",
       body: JSON.stringify(payload),
     }),
 
-  // Signal
   planSignal: (payload) =>
     request("/ai/signal/plan", {
       method: "POST",
       body: JSON.stringify(payload),
     }),
 
-  // Simulation
   startSimulation: (payload) =>
     request("/simulation/start", {
       method: "POST",
@@ -89,6 +83,16 @@ export const api = {
   getSimulationStatus: (sessionId) =>
     request(
       `/simulation/${encodeURIComponent(sessionId)}`
+    ),
+
+  rerouteSimulation: (sessionId, payload = {}, options = {}) =>
+    request(
+      `/simulation/${encodeURIComponent(sessionId)}/reroute`,
+      {
+        method: "POST",
+        body: JSON.stringify(payload),
+        ...options,
+      }
     ),
 
   getSimulationSignalPlan: (sessionId, payload = {}) =>
@@ -108,4 +112,4 @@ export const api = {
         body: JSON.stringify({}),
       }
     ),
-};
+};  
