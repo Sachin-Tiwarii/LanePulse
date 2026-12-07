@@ -1,6 +1,6 @@
-
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, Field
 
 from app.config import (
     APP_NAME,
@@ -19,6 +19,7 @@ from app.schemas.requests import (
 
 from app.services.routing_service import calculate_route
 from app.services.traffic_service import analyze_traffic
+
 from app.services.signal_service import (
     create_signal_plan,
     release_signal
@@ -28,27 +29,21 @@ from app.services.simulation_service import (
     start_simulation,
     get_simulation,
     plan_current_signal,
-    complete_current_intersection
+    complete_current_intersection,
+    dynamic_reroute
 )
 
-
-# --------------------------------------------------
-# APPLICATION
-# --------------------------------------------------
 
 app = FastAPI(
     title=APP_NAME,
     version=APP_VERSION,
     description=(
         "AI service for emergency vehicle routing, "
-        "traffic analysis and simulated green corridor control."
+        "traffic analysis, dynamic rerouting and "
+        "simulated green corridor control."
     )
 )
 
-
-# --------------------------------------------------
-# CORS
-# --------------------------------------------------
 
 origins = (
     ["*"]
@@ -68,9 +63,12 @@ app.add_middleware(
 )
 
 
-# --------------------------------------------------
-# HEALTH CHECK
-# --------------------------------------------------
+class RerouteRequest(BaseModel):
+    trigger: str = Field(
+        default="periodic_traffic_evaluation",
+        max_length=100
+    )
+
 
 @app.get("/")
 def home():
@@ -91,12 +89,7 @@ def health():
     }
 
 
-# --------------------------------------------------
-# ROUTE HELPER
-# --------------------------------------------------
-
 def get_route_or_error(request):
-
     try:
         return calculate_route(
             start_lat=request.start_lat,
@@ -124,13 +117,8 @@ def get_route_or_error(request):
         )
 
 
-# --------------------------------------------------
-# ROUTING
-# --------------------------------------------------
-
 @app.post("/route")
 def get_route(request: RouteRequest):
-
     route = get_route_or_error(request)
 
     return {
@@ -141,7 +129,6 @@ def get_route(request: RouteRequest):
 
 @app.post("/kickoff")
 def kickoff(request: KickoffRequest):
-
     route = get_route_or_error(request)
 
     return {
@@ -149,18 +136,15 @@ def kickoff(request: KickoffRequest):
         "message": "Emergency route generated successfully.",
         "route": route,
         "start_time": request.start_time,
-        "active_routes_received": len(request.active_routes),
+        "active_routes_received": len(
+            request.active_routes
+        ),
         "mode": "simulation"
     }
 
 
-# --------------------------------------------------
-# TRAFFIC ANALYSIS
-# --------------------------------------------------
-
 @app.post("/traffic/analyze")
 def traffic_analysis(request: TrafficAnalysisRequest):
-
     return {
         "success": True,
         "analysis": analyze_traffic(
@@ -169,13 +153,8 @@ def traffic_analysis(request: TrafficAnalysisRequest):
     }
 
 
-# --------------------------------------------------
-# SIGNAL PLANNING
-# --------------------------------------------------
-
 @app.post("/signal/plan")
 def signal_plan(request: SignalPlanRequest):
-
     plan = create_signal_plan(
         intersection_id=request.intersection_id,
         vehicle_count=request.vehicle_count,
@@ -193,7 +172,6 @@ def signal_plan(request: SignalPlanRequest):
 
 @app.post("/signal/release")
 def signal_release(request: SignalReleaseRequest):
-
     return {
         "success": True,
         "signal_release": release_signal(
@@ -202,28 +180,29 @@ def signal_release(request: SignalReleaseRequest):
     }
 
 
-# --------------------------------------------------
-# COMPLETE EMERGENCY SIMULATION
-# --------------------------------------------------
-
 @app.post("/simulation/start")
 def simulation_start(request: RouteRequest):
-
     route = get_route_or_error(request)
 
-    session = start_simulation(route)
+    try:
+        session = start_simulation(route)
 
-    return {
-        "success": True,
-        "message": "Emergency vehicle simulation started.",
-        "simulation": session,
-        "route": route
-    }
+        return {
+            "success": True,
+            "message": "Emergency vehicle simulation started.",
+            "simulation": session,
+            "route": route
+        }
+
+    except ValueError as error:
+        raise HTTPException(
+            status_code=400,
+            detail=str(error)
+        )
 
 
 @app.get("/simulation/{session_id}")
 def simulation_status(session_id: str):
-
     try:
         return {
             "success": True,
@@ -237,12 +216,44 @@ def simulation_status(session_id: str):
         )
 
 
+@app.post("/simulation/{session_id}/reroute")
+def simulation_reroute(
+    session_id: str,
+    request: RerouteRequest
+):
+    try:
+        result = dynamic_reroute(session_id)
+
+        return {
+            "success": True,
+            "trigger": request.trigger,
+            **result
+        }
+
+    except ValueError as error:
+        raise HTTPException(
+            status_code=400,
+            detail=str(error)
+        )
+
+    except FileNotFoundError as error:
+        raise HTTPException(
+            status_code=503,
+            detail=str(error)
+        )
+
+    except Exception as error:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Dynamic rerouting failed: {str(error)}"
+        )
+
+
 @app.post("/simulation/{session_id}/signal-plan")
 def simulation_signal(
     session_id: str,
     request: SimulationSignalRequest
 ):
-
     try:
         plan = plan_current_signal(
             session_id=session_id,
@@ -267,9 +278,10 @@ def simulation_signal(
 
 @app.post("/simulation/{session_id}/intersection-cleared")
 def simulation_intersection_cleared(session_id: str):
-
     try:
-        result = complete_current_intersection(session_id)
+        result = complete_current_intersection(
+            session_id
+        )
 
         return {
             "success": True,
