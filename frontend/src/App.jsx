@@ -1224,7 +1224,7 @@ function App({ user: userProp, onLogout }) {
               <div className="card-head">
                 <div>
                   <h2>Vehicle Tracking &amp; Dispatch</h2>
-                  <p>Real-time GPS tracking</p>
+                  <p>Real-time Backend GPS tracking</p>
                 </div>
                 <span className={`badge ${isSimulationRunning ? 'ok' : ''}`}>
                   {simulationStatus}
