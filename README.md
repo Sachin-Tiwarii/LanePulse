@@ -480,5 +480,3 @@ OpenStreetMap data is provided under the Open Database License (ODbL). Refer to 
 
 **Green Corridor AI Service**  
 *Intelligent Emergency Routing. Coordinated Signal Simulation. Smarter Urban Mobility.*
-
-Developed as part of the Green Corridor AI project for Indore, Madhya Pradesh, India.
